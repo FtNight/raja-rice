@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum StockLogType {
+  MANUAL_IN
+  MANUAL_OUT
+  MANUAL_ADJUST
+  ORDER_OUT
+  ORDER_CANCEL_RETURN
+}
+
+enum DeliveryMethod {
+  DELIVERY
+  PICKUP
+}
+
+enum PaymentMethod {
+  TRANSFER
+  COD
+}
+
+enum PaymentStatus {
+  UNPAID
+  WAITING_VERIFICATION
+  PAID
+  REJECTED
+  REFUNDED
+}
+
+enum OrderStatus {
+  MENUNGGU_PEMBAYARAN
+  MENUNGGU_KONFIRMASI
+  DIPROSES
+  DIKIRIM
+  SIAP_DIAMBIL
+  SELESAI
+  DIBATALKAN
+}
+
+enum PriceType {
+  RETAIL
+  WHOLESALE
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  phone        String?
+  address      String?
+  role         UserRole   @default(CUSTOMER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  orders    Order[]
+  stockLogs StockLog[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Product {
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  description       String   @db.Text
+  packageLabel      String
+  weightGrams       Int
+  imageUrl          String?
+  retailPrice       Int
+  isActive          Boolean  @default(true)
+  wholesaleActive   Boolean  @default(false)
+  wholesalePrice    Int?
+  wholesaleMinQty   Int?
+  stock             Int      @default(0)
+  lowStockThreshold Int      @default(5)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  stockLogs  StockLog[]
+  orderItems OrderItem[]
+
+  @@index([isActive])
+}
+
+model StockLog {
+  id          String       @id @default(cuid())
+  productId   String
+  change      Int
+  stockBefore Int
+  stockAfter  Int
+  type        StockLogType
+  reference   String?
+  note        String?
+  createdById String?
+  createdAt   DateTime     @default(now())
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt])
+  @@index([type])
+}
+
+model Order {
+  id                     String         @id @default(cuid())
+  invoiceNumber          String         @unique
+  userId                 String
+  recipientName          String
+  recipientPhone         String
+  deliveryMethod         DeliveryMethod
+  shippingAddress        String?        @db.Text
+  paymentMethod          PaymentMethod
+  paymentStatus          PaymentStatus  @default(UNPAID)
+  status                 OrderStatus    @default(MENUNGGU_PEMBAYARAN)
+  paymentProofUrl        String?
+  paymentProofUploadedAt DateTime?
+  rejectionReason        String?        @db.Text
+  cancelReason           String?        @db.Text
+  stockReturned          Boolean        @default(false)
+  subtotal               Int
+  shippingCost           Int            @default(0)
+  totalAmount            Int
+  customerNote           String?        @db.Text
+  paidAt                 DateTime?
+  completedAt            DateTime?
+  cancelledAt            DateTime?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items OrderItem[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id           String    @id @default(cuid())
+  orderId      String
+  productId    String
+  productName  String
+  packageLabel String
+  weightGrams  Int
+  quantity     Int
+  unitPrice    Int
+  priceType    PriceType
+  subtotal     Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model StoreSetting {
+  id                 String   @id @default("default")
+  storeName          String
+  businessName       String
+  tagline            String
+  description        String   @db.Text
+  phone              String
+  whatsapp           String
+  email              String
+  operationalHours   String
+  socialInstagram    String   @default("")
+  socialFacebook     String   @default("")
+  socialTiktok       String   @default("")
+  bankName           String
+  bankAccountNumber  String
+  bankAccountHolder  String
+  pickupAddress      String   @db.Text
+  pickupInstructions String   @db.Text
+  localShippingFee   Int      @default(0)
+  shippingNote       String   @db.Text
+  updatedAt          DateTime @updatedAt
+}
