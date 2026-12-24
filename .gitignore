@@ -37,3 +37,5 @@ next-env.d.ts
 # local uploads fallback (dev only)
 /public/uploads/*
 !/public/uploads/.gitkeep
+
+README.md
